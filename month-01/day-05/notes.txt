@@ -1,0 +1,36 @@
+# SQL Subqueries and Anti-Joins
+
+## 1. Scalar Subquery vs. List Subquery
+
+- **Scalar subquery:** Returns one value (one row and one column). Commonly used with comparison operators such as `=`, `>`, and `<`.
+- **List subquery:** Returns multiple values, usually one column. Commonly used with `IN` and `NOT IN`.
+
+A scalar subquery returning multiple rows causes an error.
+
+## 2. Correlated Subqueries
+
+A correlated subquery references a column from its outer query. Its result depends on the current row being processed by the outer query.
+
+Correlated subqueries can be slower on large tables because their inner calculations may be repeated for many outer rows. Joins and window functions can sometimes provide more efficient alternatives. However, the actual performance depends on the query and PostgreSQL's execution plan.
+
+## 3. NOT IN and NULL
+
+Test:
+
+```sql
+SELECT 1 NOT IN (2, NULL);
+```
+
+Result: `NULL` (UNKNOWN), not TRUE.
+
+This happens because comparisons involving NULL produce UNKNOWN. Therefore, a NULL in a NOT IN list can prevent expected rows from being returned.
+
+**Recommendation:** Use NOT EXISTS when checking for unmatched records, or explicitly filter NULL values from a NOT IN subquery.
+
+## 4. Three Ways to Find Rows in A Without a Match in B
+
+1. **NOT EXISTS:** Checks that no matching record exists in table B.
+2. **LEFT JOIN + IS NULL:** Joins both tables and filters unmatched rows.
+3. **NOT IN:** Excludes values found in table B. Make sure the subquery does not return NULL values.
+
+These techniques are commonly known as anti-join patterns.
