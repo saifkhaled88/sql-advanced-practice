@@ -1,0 +1,16 @@
+1. Name the two parts of a recursive CTE and say what each one does.
+- Anchor Member: Executes once to generate the initial result.
+- Recursive Member: Uses the previous iteration's result to generate new rows repeatedly.
+2. What stops the recursion? What happens if nothing does?
+- Recursion stops when the recursive member returns no new rows.
+- If nothing stops it, recursion may continue indefinitely until PostgreSQL hits a resource or recursion limit, causing the query to fail.
+3. Why is UNION ALL used in the recursive part, and when would UNION behave differently?
+- UNION ALL: Keeps all rows, including duplicates. It is generally faster.
+- UNION: Removes duplicate rows. It can prevent repeated rows from being processed, potentially stopping certain infinite recursions.
+4. Postgres has a built-in generate_series function. When would you still prefer a recursive CTE?
+Use generate_series() for simple number or date sequences.
+
+Prefer a Recursive CTE when:
+- Traversing hierarchical data (employees and managers).
+- Exploring relationships (categories and subcategories).
+- Generating results where each iteration depends on the previous result.
