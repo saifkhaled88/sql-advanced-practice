@@ -1,0 +1,207 @@
+PostgreSQL – SQL Cheat Sheet
+Week Summary | CTEs, Window Functions, Anti-Joins & Recursive CTEs
+1. CTE (Common Table Expression)
+A CTE creates a temporary named result set that you can reference inside a query.
+
+Syntax:
+WITH cte_name AS (
+    SELECT ...
+)
+SELECT *
+FROM cte_name;
+
+
+Multiple CTEs:
+WITH cte1 AS (
+    SELECT ...
+),
+cte2 AS (
+    SELECT ...
+    FROM cte1
+)
+SELECT *
+FROM cte2;
+
+
+Remember:
+- WITH starts the CTE definitions.
+- Separate multiple CTEs using commas.
+- A CTE exists only during the execution of its statement.
+- CTEs improve readability and help organize complex queries.
+2. ROW_NUMBER vs RANK vs DENSE_RANK
+All three assign rankings to rows based on the ORDER BY inside OVER().
+SELECT
+    employee_name,
+    salary,
+    ROW_NUMBER() OVER (ORDER BY salary DESC) AS rn,
+    RANK() OVER (ORDER BY salary DESC) AS rnk,
+    DENSE_RANK() OVER (ORDER BY salary DESC) AS drnk
+FROM employees;
+
+
+Example results:
+Salary	ROW_NUMBER	RANK	DENSE_RANK
+10000	1	1	1
+9000	2	2	2
+9000	3	2	2
+8000	4	4	3
+7000	5	5	4
+
+Key differences:
+- ROW_NUMBER(): Assigns a unique sequential number to every row, even when values tie.
+- RANK(): Gives tied rows the same rank, leaving gaps afterward.
+- DENSE_RANK(): Gives tied rows the same rank without leaving gaps.
+Common use cases:
+- ROW_NUMBER(): Find the latest order per customer.
+- RANK(): Competition rankings.
+- DENSE_RANK(): Find the top 3 distinct salaries.
+3. The two shapes of SUM() OVER()
+Window functions calculate values across related rows without collapsing them into one row per group.
+
+Shape 1: Total for the entire dataset
+SELECT
+    customer_id,
+    revenue,
+    SUM(revenue) OVER () AS total_revenue
+FROM sales;
+
+
+Every row displays the same overall revenue.
+
+Shape 2: Running total
+SELECT
+    order_date,
+    revenue,
+    SUM(revenue) OVER (
+        ORDER BY order_date
+    ) AS running_total
+FROM sales;
+
+
+Calculates a cumulative total as you move through the ordered rows.
+
+Important:
+Expression	Meaning
+SUM(revenue) OVER ()	Grand total
+SUM(revenue) OVER (PARTITION BY customer_id)	Total per customer
+SUM(revenue) OVER (ORDER BY order_date)	Running total
+SUM(revenue) OVER (PARTITION BY customer_id ORDER BY order_date)	Running total per customer
+
+Remember: When ORDER BY is present, PostgreSQL's default window frame includes rows from the beginning of the partition through the current row's peer group. Use an explicit ROWS frame when you need row-by-row cumulative behavior, especially when ordering values can tie.
+4. Anti-Join Patterns
+An anti-join finds records in one table that have no matching records in another table.
+
+Example: Find customers who never placed an order.
+
+Method 1: NOT EXISTS (Recommended)
+SELECT *
+FROM customers c
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM orders o
+    WHERE o.customer_id = c.customer_id
+);
+
+
+Method 2: NOT IN
+SELECT *
+FROM customers
+WHERE customer_id NOT IN (
+    SELECT customer_id
+    FROM orders
+);
+
+
+Be careful: If the subquery returns NULL, NOT IN can produce unexpected results.
+
+Method 3: LEFT JOIN + IS NULL
+SELECT c.*
+FROM customers c
+LEFT JOIN orders o
+    ON c.customer_id = o.customer_id
+WHERE o.customer_id IS NULL;
+
+
+Comparison:
+Method	Important point
+NOT EXISTS	Handles NULLs safely in the matching subquery
+NOT IN	NULLs in the subquery can invalidate the comparison
+LEFT JOIN + IS NULL	Keeps unmatched rows from the left table
+
+5. Recursive CTE Anatomy
+A Recursive CTE repeatedly uses previous results to generate new rows.
+
+Basic syntax:
+WITH RECURSIVE cte_name AS (
+
+    -- 1. Anchor Member
+    SELECT ...
+
+    UNION ALL
+
+    -- 2. Recursive Member
+    SELECT ...
+    FROM cte_name
+    WHERE condition
+
+)
+
+SELECT *
+FROM cte_name;
+
+
+The two parts:
+1. Anchor Member: Executes once and generates the initial result.
+2. Recursive Member: Uses the previous iteration's result to generate new rows.
+Example: Generate numbers from 1 to 5
+WITH RECURSIVE numbers AS (
+
+    SELECT 1 AS n
+
+    UNION ALL
+
+    SELECT n + 1
+    FROM numbers
+    WHERE n < 5
+
+)
+
+SELECT *
+FROM numbers;
+
+
+How recursion works:
+1. Anchor generates 1.
+2. Recursive member generates 2.
+3. Next iteration generates 3.
+4. Continues until 5.
+5. The condition becomes false, so no new rows are generated and recursion stops.
+Important concepts:
+- UNION ALL keeps duplicates and is generally faster.
+- UNION removes duplicate rows and can prevent repeated rows from being processed.
+- Recursion stops when the recursive member returns no new rows.
+- Without a stopping condition or another termination mechanism, recursion may continue until resource limits cause failure.
+- PostgreSQL maintains a working table containing rows from the previous iteration.
+When to use Recursive CTEs:
+- Employee/manager hierarchies.
+- Category/subcategory relationships.
+- Organizational structures.
+- Traversing hierarchical data.
+generate_series() vs Recursive CTE:
+generate_series()	Recursive CTE
+Simple number sequences	Hierarchical traversal
+Date sequences	Parent-child relationships
+Fixed intervals	Iterative logic depending on previous results
+
+
+Quick revision – Remember these rules
+- CTE = Organize complex queries.
+- ROW_NUMBER = Unique sequential numbering.
+- RANK = Ties with gaps.
+- DENSE_RANK = Ties without gaps.
+- SUM OVER() = Grand total.
+- SUM OVER(ORDER BY) = Running total.
+- NOT EXISTS = Find records without matches.
+- Recursive CTE = Anchor + Recursive Member.
+- UNION ALL = Keep duplicates.
+- Recursion stops when no new rows are generated.
